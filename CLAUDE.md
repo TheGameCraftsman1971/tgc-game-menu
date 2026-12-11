@@ -109,7 +109,7 @@ Anything that only states the convention goes straight to `main`.
 No build system, no linter. The Godot binary on this machine:
 
 ```
-GODOT="/Applications/Godot v4.7.2.app/Contents/MacOS/Godot"
+GODOT="/Applications/Godot v4.8.app/Contents/MacOS/Godot"
 ```
 
 | Goal | Command |
