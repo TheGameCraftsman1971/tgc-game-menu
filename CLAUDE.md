@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Godot 4.7 project that serves as the development bench and demo for **one deliverable
+A Godot 4.8 project that serves as the development bench and demo for **one deliverable
 add-on**: `addons/tgc_game_menu/`. That folder is the product. Everything outside it
 (`demo/`, `tools/`, `screenshots/`, `project.godot`, `icon.svg`) exists only to develop,
 check and show it, and is **not** shipped (`.gitattributes`: everything but `addons/` is
@@ -136,7 +136,7 @@ on a high-density screen the window, and so the captures, are larger than `--res
 | Pitfall | Symptom | The rule |
 |---|---|---|
 | **A `Dictionary` saved in a `.tres`** | its keys come back **sorted**: the order the game chose is lost | an ordered list of small Resources (`TgcRemappableAction`, `TgcAudioChannel`) |
-| **`ui_accept` and `ui_cancel` have no gamepad button** in Godot 4.7 | the menu is browsed with the D-pad but nothing confirms | the session gives them A and B at run time (`gamepad_ui_buttons`) |
+| **`ui_accept` and `ui_cancel` have no gamepad button** in Godot 4.7 and 4.8 | the menu is browsed with the D-pad but nothing confirms | the session gives them A and B at run time (`gamepad_ui_buttons`) |
 | On the web, `OS.get_locale()` is the browser's **first preferred language**, not its interface's | an English Chrome preferring French pages opens the game in French on "System language" | `TgcSystemLanguage`: `Intl` first, then the preferred languages |
 | `keyboard_get_label_from_physical` headless or on the web | one error per key named | `TgcInputLabels.knows_keyboard_layout()` |
 | **macOS gives a window leaving fullscreen its old position back**, after the animation | the window comes back off-centre | `TgcDisplaySettings._size_window` places it again 0.8 s later |
@@ -189,6 +189,18 @@ Then (2026-11-27, branch `project-icon`) a new store icon, the same picture as t
 256 px `store_icon.png`, then `store_thumbnail.png` and `store_title.png` taken again. Outside
 `addons/`, so neither the `v1.3.0` zip nor the installed copies change. Still to do: the store
 submission (`STORE.md`).
+
+**1.4.0, on the branch `godot-4.8` (2026-12-16), not released**: Godot 4.8 (decided by the
+author that day: the add-ons require 4.8, the fullscreen shortcut is kept and the menu follows
+it). The session takes Godot 4.8's fullscreen shortcut over from the engine
+(`fullscreen_shortcut`), the *Display* setting follows and saves it, and the shortcut is
+remappable; key combinations (`t:4194309:a`) bound and named; keys declared by their label read
+(bench: 288 checks, editor bench: 13; a real window checked by hand on macOS with a throwaway
+scene: Alt+Enter changes the window and the setting follows). Installing 1.4.0 adds
+`ui_toggle_fullscreen` last to each project's action list (its bench's `_check_bindings`). The scenes keep the 4.7 text form, **without UIDs**: the
+`.uid` files are each project's own (`install-into.sh` does not copy them), so UIDs written into
+the add-on's scenes would point nowhere in another project. `STORE.md` still describes 1.3.0; it
+changes with the 1.4.0 release.
 
 Before it, version **1.2.0** (editor preview) after **1.1.0** (saves) and **1.0.0**, the first: all
 merged into `main`, tagged `v1.2.0` with a GitHub release, checked (bench: 220 checks, editor

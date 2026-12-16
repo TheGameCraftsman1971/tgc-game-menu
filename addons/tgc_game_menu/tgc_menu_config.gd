@@ -157,6 +157,12 @@ enum Wording {
 ## time when they have no gamepad button: Godot's defaults have none, and a gamepad could
 ## move through the menu without ever confirming anything.
 @export var gamepad_ui_buttons := true
+## Godot's fullscreen shortcut (Alt+Enter, and Ctrl+Cmd+F on macOS) goes through the session:
+## the Display page follows it, the mode is saved, and the shortcut is remappable on the
+## Controls page, after the game's actions. Off: the engine keeps it to itself, and the page
+## no longer knows the mode. Without effect if the project turns the shortcut off
+## ([code]display/window/size/enable_toggle_fullscreen_shortcut[/code]).
+@export var fullscreen_shortcut := true
 
 @export_group("Saves")
 ## Saving and loading, from the menu and from shortcuts. The game also has to hand the session
@@ -234,15 +240,17 @@ func remappable() -> Array[TgcRemappableAction]:
 		rows.append(TgcRemappableAction.make(pause_action, "TGC_ACTION_PAUSE", true))
 	else:
 		rows.append_array(remappable_actions)
+	var listed: Array[StringName] = []
+	for row in rows:
+		if row != null:
+			listed.append(row.action)
 	if quick_saves_enabled():
-		var listed: Array[StringName] = []
-		for row in rows:
-			if row != null:
-				listed.append(row.action)
 		if not listed.has(quick_save_action):
 			rows.append(TgcRemappableAction.make(quick_save_action, "TGC_ACTION_QUICK_SAVE"))
 		if not listed.has(quick_load_action):
 			rows.append(TgcRemappableAction.make(quick_load_action, "TGC_ACTION_QUICK_LOAD"))
+	if fullscreen_shortcut_handled() and not listed.has(TgcControlBindings.FULLSCREEN_ACTION):
+		rows.append(TgcRemappableAction.make(TgcControlBindings.FULLSCREEN_ACTION, "TGC_ACTION_FULLSCREEN"))
 	return rows
 
 
@@ -257,6 +265,13 @@ func built_in_inputs() -> Dictionary[StringName, PackedStringArray]:
 		inputs[quick_save_action] = PackedStringArray(["t:%d" % KEY_F5])
 		inputs[quick_load_action] = PackedStringArray(["t:%d" % KEY_F9])
 	return inputs
+
+
+## True if the session handles the fullscreen shortcut ([member fullscreen_shortcut]), which
+## the project has not turned off.
+func fullscreen_shortcut_handled() -> bool:
+	return fullscreen_shortcut and bool(ProjectSettings.get_setting(
+			"display/window/size/enable_toggle_fullscreen_shortcut", true))
 
 
 ## True if the quick save and the quick load exist (their shortcuts with them).

@@ -20,7 +20,8 @@ from a single resource.
   slider is a quarter of the gain, about −12 dB), muting the bus at zero.
 - **Controls**: keyboard-and-mouse and gamepad columns, two slots each by default,
   remapped on screen. Remapping the keyboard never touches the gamepad. A key given to one
-  action is taken from the one that had it. The pause always keeps a keyboard key. Keys are
+  action is taken from the one that had it. The pause always keeps a keyboard key. A key
+  can be bound with modifiers (Alt+Enter, Ctrl+Shift+S). Keys are
   named as they are **engraved** on the player's keyboard (Z on an AZERTY for the W
   position), gamepad buttons for both families of pads ("A / Cross").
 - **Confirmation before losing a game.** During a game, *New game*, *Main menu* and *Quit*
@@ -36,14 +37,18 @@ from a single resource.
 - **Your own pages** after the built-in ones, each with its button in the sub-menu.
 - **Settings saved at each change and read back without trusting the file**: wrong types,
   values off the list, unreadable inputs all fall back on the defaults instead of crashing.
-  Inputs are stored as readable text (`t:87`, `b:0`, `a:1:+`), never as serialised objects.
+  Inputs are stored as readable text (`t:87`, `t:4194309:a` for Alt+Enter, `b:0`, `a:1:+`),
+  never as serialised objects.
+- **Godot's fullscreen shortcut, kept in step**: Alt+Enter (and Ctrl+Cmd+F on macOS) goes
+  through the session, so the *Display* page shows the right mode, the mode is saved, and
+  the shortcut is remappable on the *Controls* page like the game's actions.
 - **Gamepad navigation out of the box**: `ui_accept` and `ui_cancel` get A and B when they
   have no gamepad button, which is the case of Godot's defaults.
 - Translated into **English, French, German and Spanish**.
 
 No dependency, no asset: one theme, one icon, a CSV catalogue.
 
-Requires **Godot 4.7** (developed and tested on 4.7.2).
+Requires **Godot 4.8** (developed and tested on 4.8-stable).
 
 ## Install
 
@@ -108,6 +113,7 @@ the Inspector, and assign it to the session's `config`. Everything has a working
 | | `show_gamepad_column` | Off for a game not played with a gamepad. |
 | | `capture_timeout` | Seconds the Controls page waits for an input. |
 | | `gamepad_ui_buttons` | Give `ui_accept` / `ui_cancel` the A / B buttons when they have none. |
+| | `fullscreen_shortcut` | Godot's fullscreen shortcut goes through the session (page in step, mode saved, remappable, after your actions). Off: the engine keeps it to itself. |
 | Saves | `enable_saves` | *Save*, *Load*, the quick save and the quick load. Off by default. |
 | | `save_slots` | Slots of the *Save* page (0: quick saves only). |
 | | `quick_save_slots` | Slots the quick save writes in turn: the empty one first, then the oldest (0: no quick save). |

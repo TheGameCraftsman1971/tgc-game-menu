@@ -59,7 +59,7 @@ line that reads the Input Map — is in
 
 ## This repository
 
-It is a Godot 4.7 project that develops and checks the add-on. Only
+It is a Godot 4.8 project that develops and checks the add-on. Only
 `addons/tgc_game_menu/` is the product; the rest is not part of the download.
 
 | | |

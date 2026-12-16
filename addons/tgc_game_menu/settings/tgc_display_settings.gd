@@ -109,6 +109,8 @@ var ui_scales: Array[float] = []
 var min_render_scale := 0.5
 
 var _quiet := false
+## The mode fullscreen was entered from, which [method toggle_fullscreen] goes back to.
+var _before_fullscreen := WindowMode.WINDOWED
 
 
 func _init(menu_config: TgcMenuConfig = null) -> void:
@@ -141,6 +143,17 @@ func apply_to_window(window: Window) -> void:
 	window.msaa_3d = msaa as Viewport.MSAA
 	window.scaling_3d_scale = render_scale
 	window.content_scale_factor = ui_scale
+
+
+## Fullscreen, or back to the mode it was entered from (windowed after a fullscreen start):
+## what the fullscreen shortcut does. A change like any other: it notifies, and the session
+## applies and saves.
+func toggle_fullscreen() -> void:
+	if window_mode == WindowMode.FULLSCREEN:
+		window_mode = _before_fullscreen
+	else:
+		_before_fullscreen = window_mode as WindowMode
+		window_mode = WindowMode.FULLSCREEN
 
 
 ## The sizes offered for a screen: the screen's aspect ratio, and no larger than its usable

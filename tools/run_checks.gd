@@ -32,7 +32,9 @@ func _ready() -> void:
 	var bench_log := BenchLog.new()
 	_remove_bench_files()
 	_check_codec()
+	_check_combinations()
 	_check_bindings()
+	_check_fullscreen()
 	_check_undeclared_action()
 	_check_zero_trust()
 	_check_display_sizes()
@@ -115,13 +117,102 @@ func _check_codec() -> void:
 	_expect(TgcControlBindings.decode("b:0").device == -1, "an input read back answers to every gamepad")
 
 
+func _check_combinations() -> void:
+	_section("Key combinations")
+	var alt_enter := _key(KEY_ENTER)
+	alt_enter.alt_pressed = true
+	_expect(TgcControlBindings.encode(alt_enter) == "t:4194309:a", "Alt+Enter is the key and its modifier")
+	var by_label := InputEventKey.new()
+	by_label.keycode = KEY_ENTER
+	by_label.alt_pressed = true
+	_expect(TgcControlBindings.encode(by_label) == "t:4194309:a",
+			"a key declared by its label (the engine's) is written the same")
+	var chord := _key(KEY_W)
+	chord.shift_pressed = true
+	chord.ctrl_pressed = true
+	_expect(TgcControlBindings.encode(chord) == "t:87:cs", "the letters keep their order: Ctrl then Shift")
+	var shift := _key(KEY_SHIFT)
+	shift.shift_pressed = true
+	_expect(TgcControlBindings.encode(shift) == "t:4194325", "Shift alone carries no letter")
+	for text: String in ["t:4194309:a", "t:70:cm", "t:87:acms"]:
+		var event := TgcControlBindings.decode(text)
+		_expect(event != null and TgcControlBindings.encode(event) == text, "\"%s\" reads back as itself" % text)
+	var read := TgcControlBindings.decode("t:70:cm") as InputEventKey
+	_expect(read.ctrl_pressed and read.meta_pressed and not read.alt_pressed and not read.shift_pressed,
+			"\"t:70:cm\" is Ctrl+Meta+F")
+	var old := TgcControlBindings.decode("t:87") as InputEventKey
+	_expect(old != null and not (old.alt_pressed or old.ctrl_pressed or old.meta_pressed or old.shift_pressed),
+			"a key from a 1.3 file reads back alone")
+	for text: String in ["t:13:x", "t:13:ca", "t:13:aa", "t:4194325:s", "t:13:a:s"]:
+		_expect(TgcControlBindings.decode(text) == null, "\"%s\" is refused" % text)
+	_expect(TgcInputLabels.of(TgcControlBindings.decode("t:70:cm")) == "%s+%s+F" % [
+			TgcInputLabels.key_label(KEY_CTRL), TgcInputLabels.key_label(KEY_META)],
+			"a combination is named modifier by modifier, then the key",
+			TgcInputLabels.of(TgcControlBindings.decode("t:70:cm")))
+	_expect(TgcInputLabels.of(shift) == TgcInputLabels.key_label(KEY_SHIFT), "Shift alone is named alone")
+
+
+func _check_fullscreen() -> void:
+	_section("Fullscreen shortcut")
+	var engine_events := InputMap.action_get_events(&"ui_toggle_fullscreen")
+	_expect(TgcControlBindings.fullscreen_defaults(true) == PackedStringArray(["t:70:cm", "t:4194309:a"]),
+			"on macOS: Ctrl+Cmd+F then Option+Enter")
+	_expect(TgcControlBindings.fullscreen_defaults(false) == PackedStringArray(["t:4194309:a"]),
+			"elsewhere: Alt+Enter")
+	var config := _bench_config()
+	var bindings := TgcControlBindings.new(config)
+	_expect(bindings.label_of(&"ui_toggle_fullscreen") == "TGC_ACTION_FULLSCREEN", "it has its caption")
+	var engine_codes := PackedStringArray()
+	for event in engine_events:
+		engine_codes.append(TgcControlBindings.encode(event))
+	_expect(bindings.defaults_of(&"ui_toggle_fullscreen") == engine_codes,
+			"its defaults are the engine's on this platform", str(engine_codes))
+	var keyboard := TgcControlBindings.Family.KEYBOARD
+	_expect(bindings.bind(&"ui_toggle_fullscreen", keyboard, 0, _key(KEY_F11)), "F11 can take its place")
+	_expect(TgcControlBindings.encode(bindings.events(&"ui_toggle_fullscreen", keyboard)[0]) == "t:%d" % KEY_F11,
+			"and is its first key")
+	bindings.restore_defaults()
+	var back := PackedStringArray()
+	for event in bindings.events(&"ui_toggle_fullscreen", keyboard):
+		back.append(TgcControlBindings.encode(event))
+	_expect(back == engine_codes, "\"Reset\" brings both combinations back", str(back))
+	var file := ConfigFile.new()
+	file.set_value("controls", "ui_toggle_fullscreen", PackedStringArray(["zzz", "t:13:q"]))
+	file.save(config.controls_file)
+	bindings.load_from_disk()
+	back.clear()
+	for event in bindings.events(&"ui_toggle_fullscreen", keyboard):
+		back.append(TgcControlBindings.encode(event))
+	_expect(back == engine_codes, "an unreadable line leaves them as they were")
+	var without := config.duplicate() as TgcMenuConfig
+	without.fullscreen_shortcut = false
+	var rows: Array[StringName] = []
+	for row in without.remappable():
+		rows.append(row.action)
+	_expect(not rows.has(&"ui_toggle_fullscreen"), "with the option off, it is not on the Controls page")
+	var display := TgcDisplaySettings.new(config)
+	var changes := [0]
+	display.changed.connect(func() -> void: changes[0] += 1)
+	display.window_mode = TgcDisplaySettings.WindowMode.MAXIMIZED
+	changes[0] = 0
+	display.toggle_fullscreen()
+	_expect(display.window_mode == TgcDisplaySettings.WindowMode.FULLSCREEN, "the shortcut puts the window in fullscreen")
+	display.toggle_fullscreen()
+	_expect(display.window_mode == TgcDisplaySettings.WindowMode.MAXIMIZED, "and back to the mode it came from")
+	_expect(changes[0] == 2, "each change is announced, so the session applies and saves it")
+	InputMap.action_erase_events(&"ui_toggle_fullscreen")
+	for event in engine_events:
+		InputMap.action_add_event(&"ui_toggle_fullscreen", event)
+	_remove_bench_files()
+
+
 func _check_bindings() -> void:
 	_section("Remapping")
 	var config := _bench_config()
 	var bindings := TgcControlBindings.new(config)
 	bindings.restore_defaults()
 	var expected: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right",
-			&"action_primary", &"game_pause"]
+			&"action_primary", &"game_pause", &"ui_toggle_fullscreen"]
 	_expect(bindings.actions() == expected, "the actions keep the config's order, through the .tres",
 			str(bindings.actions()))
 	_expect(bindings.label_of(&"action_primary") == "ACTION_JUMP", "each action has its caption key")
@@ -162,7 +253,9 @@ func _check_bindings() -> void:
 			"a slot out of range is brought back to the last one")
 	_expect(narrow.events(&"move_left", TgcControlBindings.Family.KEYBOARD)[0].physical_keycode == KEY_J,
 			"and J took it")
+	# One slot leaves one input per family to every action: two slots bring the second back.
 	narrow.restore_defaults()
+	TgcControlBindings.new(_bench_config()).restore_defaults()
 
 
 ## An action the project does not declare (the session creates the pause action when it is
@@ -507,7 +600,40 @@ func _check_demo() -> void:
 	_expect(not controls.assign(&"move_left", TgcControlBindings.Family.KEYBOARD, 0, _key(KEY_ESCAPE)),
 			"Esc is refused to \"Move left\"")
 	_expect(controls.hint_text().contains("Pause"), "and the page says why", controls.hint_text())
-	controls.begin_capture(&"move_left", TgcControlBindings.Family.KEYBOARD, 0)
+	var keyboard := TgcControlBindings.Family.KEYBOARD
+	controls.begin_capture(&"move_left", keyboard, 0)
+	var shift_down := _key(KEY_SHIFT)
+	shift_down.shift_pressed = true
+	controls._input(shift_down)
+	_expect(controls.is_capturing(), "a modifier pressed first waits: it may start a combination")
+	var shift_up := _key(KEY_SHIFT)
+	shift_up.pressed = false
+	controls._input(shift_up)
+	_expect(not controls.is_capturing() and TgcControlBindings.encode(
+			session.bindings.events(&"move_left", keyboard)[0]) == "t:%d" % KEY_SHIFT,
+			"released alone, it is bound alone")
+	controls.begin_capture(&"move_left", keyboard, 0)
+	var alt_down := _key(KEY_ALT)
+	alt_down.alt_pressed = true
+	controls._input(alt_down)
+	var alt_t := _key(KEY_T)
+	alt_t.alt_pressed = true
+	controls._input(alt_t)
+	_expect(TgcControlBindings.encode(session.bindings.events(&"move_left", keyboard)[0]) == "t:%d:a" % KEY_T,
+			"Alt held, then T: Alt+T is bound")
+	_expect(controls.slot_text(&"move_left", keyboard, 0) == "%s+T" % TgcInputLabels.key_label(KEY_ALT),
+			"and named so", controls.slot_text(&"move_left", keyboard, 0))
+	var before := TgcControlBindings.encode(session.bindings.events(&"move_left", keyboard)[0])
+	controls.begin_capture(&"move_left", keyboard, 0)
+	controls._input(alt_down)
+	controls._input(_key(KEY_ESCAPE))
+	var alt_up := _key(KEY_ALT)
+	alt_up.pressed = false
+	controls._input(alt_up)
+	_expect(not controls.is_capturing() and TgcControlBindings.encode(
+			session.bindings.events(&"move_left", keyboard)[0]) == before,
+			"Alt, then Esc: nothing is bound, even when Alt is let go")
+	controls.begin_capture(&"move_left", keyboard, 0)
 	menu.show_page(TgcGameMenu.ROOT)
 	_expect(not controls.is_capturing(), "leaving the page gives up the wait")
 	session.bindings.restore_defaults()
@@ -647,8 +773,8 @@ func _check_saves() -> void:
 	_expect(not open_save.visible and open_load.visible and open_load.disabled,
 			"on the main menu, no \"Save\", and \"Load\" waits for a save")
 	var actions := session.bindings.actions()
-	var shortcuts: Array[StringName] = [&"quick_save", &"quick_load"]
-	_expect(actions.slice(-2) == shortcuts,
+	var shortcuts: Array[StringName] = [&"quick_save", &"quick_load", &"ui_toggle_fullscreen"]
+	_expect(actions.slice(-3) == shortcuts,
 			"the quick save's shortcuts join the Controls page", str(actions))
 	_expect(session.bindings.events(&"quick_save", TgcControlBindings.Family.KEYBOARD)[0].physical_keycode == KEY_F5
 			and session.bindings.defaults_of(&"quick_load") == PackedStringArray(["t:%d" % KEY_F9]),
@@ -886,15 +1012,42 @@ func _check_default_config() -> void:
 	var session := TgcMenuSession.new()
 	var config := (load(TgcMenuSession.DEFAULT_CONFIG) as TgcMenuConfig).redirected(PREFIX)
 	session.config = config
+	# On, as in a window: headless, the engine leaves it off.
+	get_window().fullscreen_shortcut_enabled = true
 	add_child(session)
 	await get_tree().process_frame
 	var menu := session.menu()
 	_expect(menu.is_open() and get_tree().paused, "it opens on the main menu")
 	var pages: Array[StringName] = [&"general", &"display", &"sound", &"controls"]
 	_expect(menu.page_ids() == pages, "with the four built-in pages", str(menu.page_ids()))
-	var actions: Array[StringName] = [&"game_pause"]
-	_expect(session.bindings.actions() == actions, "the Controls page has the pause action alone")
+	var actions: Array[StringName] = [&"game_pause", &"ui_toggle_fullscreen"]
+	_expect(session.bindings.actions() == actions,
+			"the Controls page has the pause action and the fullscreen shortcut", str(session.bindings.actions()))
 	_expect(session.bindings.is_essential(&"game_pause"), "which keeps a keyboard key")
+	_expect(not get_window().fullscreen_shortcut_enabled,
+			"the session takes the fullscreen shortcut over from the engine")
+	var alt_enter := InputEventKey.new()
+	alt_enter.keycode = KEY_ENTER
+	alt_enter.physical_keycode = KEY_ENTER
+	alt_enter.alt_pressed = true
+	alt_enter.pressed = true
+	var start_mode := session.display.window_mode
+	session._input(alt_enter)
+	_expect(session.display.window_mode == TgcDisplaySettings.WindowMode.FULLSCREEN,
+			"Alt+Enter puts the Display setting in fullscreen")
+	var saved := ConfigFile.new()
+	_expect(saved.load(config.display_file) == OK and saved.get_value("display", "mode", "") == "fullscreen",
+			"and the mode is saved")
+	session._input(alt_enter)
+	_expect(session.display.window_mode == start_mode and start_mode != TgcDisplaySettings.WindowMode.FULLSCREEN,
+			"again, and it is back to the mode it left")
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.physical_keycode = KEY_ENTER
+	enter.pressed = true
+	session._input(enter)
+	_expect(session.display.window_mode == start_mode, "Enter alone does not touch it")
+	get_window().fullscreen_shortcut_enabled = true
 	await _unmount(session)
 	_remove_bench_files()
 

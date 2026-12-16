@@ -27,9 +27,25 @@ extends RefCounted
 ## ## Zero-Trust, because the file comes from outside
 ##
 ## It lives in `user://`, so anyone can write anything in it. **No object is serialised**:
-## each input is written in plain text — `t:83`, `s:1`, `b:0`, `a:1:+` —, read back field by
-## field and bounded before it enters the [InputMap]. A damaged line is ignored, and the
-## action falls back on its default inputs.
+## each input is written in plain text — `t:83`, `t:4194309:a`, `s:1`, `b:0`, `a:1:+` —, read
+## back field by field and bounded before it enters the [InputMap]. A damaged line is ignored,
+## and the action falls back on its default inputs.
+##
+## ## Key combinations
+##
+## A key may carry modifiers held with it: `t:4194309:a` is Alt+Enter (Option+Enter on a Mac).
+## The letters, in this order: `a` Alt (Option), `c` Ctrl, `m` Meta (Cmd, the Windows key),
+## `s` Shift. A modifier key bound alone carries none. A file written before combinations
+## existed reads back unchanged: a key without letters is a key alone.
+##
+## ## The fullscreen shortcut
+##
+## Godot 4.8's `ui_toggle_fullscreen` (Alt+Enter, and Ctrl+Cmd+F on macOS) is declared by the
+## engine, by the **label** of its keys and with modifiers, and the macOS combination is in
+## the InputMap only. Unless the project redeclares it, its defaults are therefore written
+## here ([method fullscreen_defaults]), as the engine gives them on this platform. A key
+## declared by its label is read as the key at that place on a US keyboard, which for Enter
+## and F is the same key everywhere.
 ##
 ## ## Defaults come from the project settings, not from the InputMap
 ##
@@ -47,6 +63,11 @@ enum Family {
 }
 
 const _SECTION := "controls"
+## The engine's fullscreen action (Godot 4.8).
+const FULLSCREEN_ACTION := &"ui_toggle_fullscreen"
+## The modifier letters of a key, in the order they are written.
+const _MODIFIERS := "acms"
+const _MODIFIER_KEYS: Array[Key] = [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]
 
 ## Where it reads and writes. A field, so that a bench can test saving for real without
 ## overwriting the file of the player who runs it.
@@ -232,6 +253,8 @@ func restore_defaults() -> void:
 func defaults_of(action: StringName) -> PackedStringArray:
 	if _undeclared_defaults.has(action):
 		return _undeclared_defaults[action]
+	if action == FULLSCREEN_ACTION and not _redeclared(action):
+		return fullscreen_defaults(OS.has_feature("macos"))
 	var declared: Variant = ProjectSettings.get_setting("input/" + String(action), {})
 	var out := PackedStringArray()
 	if declared is Dictionary:
@@ -243,6 +266,19 @@ func defaults_of(action: StringName) -> PackedStringArray:
 					if text != "":
 						out.append(text)
 	return out
+
+
+## The engine's fullscreen shortcut on a platform, in the order of its InputMap: Ctrl+Cmd+F
+## then Option+Enter on macOS, Alt+Enter elsewhere.
+static func fullscreen_defaults(macos: bool) -> PackedStringArray:
+	var enter := "t:%d:a" % KEY_ENTER
+	return PackedStringArray(["t:%d:cm" % KEY_F, enter] if macos else [enter])
+
+
+## True for Shift, Ctrl, Alt (Option) and Meta (Cmd, the Windows key): a key that is held with
+## another more often than pressed for itself.
+static func is_modifier(key: Key) -> bool:
+	return _MODIFIER_KEYS.has(key)
 
 
 ## The family of an event. Everything that is not a gamepad is the keyboard's: it is the
@@ -257,8 +293,12 @@ static func family_of(event: InputEvent) -> Family:
 ## be read with the naked eye, so a player can repair their file in a text editor.
 static func encode(event: InputEvent) -> String:
 	var key := event as InputEventKey
-	if key != null and key.physical_keycode != KEY_NONE:
-		return "t:%d" % key.physical_keycode
+	if key != null:
+		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		if code == KEY_NONE:
+			return ""
+		var held := _held_modifiers(key, code)
+		return "t:%d" % code if held.is_empty() else "t:%d:%s" % [code, held]
 	var click := event as InputEventMouseButton
 	if click != null and click.button_index >= 1 and click.button_index <= 9:
 		return "s:%d" % click.button_index
@@ -282,9 +322,15 @@ static func decode(text: String) -> InputEvent:
 	var event: InputEvent = null
 	match parts[0]:
 		"t":
-			if value > 0 and value <= 0x7FFFFF:
+			var held := parts[2] if parts.size() == 3 else ""
+			if value > 0 and value <= 0x7FFFFF and parts.size() <= 3 and _valid_modifiers(held) \
+					and not (is_modifier(value as Key) and held != ""):
 				var key := InputEventKey.new()
 				key.physical_keycode = value as Key
+				key.alt_pressed = held.contains("a")
+				key.ctrl_pressed = held.contains("c")
+				key.meta_pressed = held.contains("m")
+				key.shift_pressed = held.contains("s")
 				event = key
 		"s":
 			if value >= 1 and value <= 9:
@@ -308,9 +354,48 @@ static func decode(text: String) -> InputEvent:
 
 
 ## A stripped copy of the event received: the one the engine passes carries the mouse
-## position, the modifiers and the device, none of which means anything in a binding.
+## position and the device, which mean nothing in a binding. The modifiers held with a key
+## are kept: they make the combination.
 static func _normalized(event: InputEvent) -> InputEvent:
 	return decode(encode(event))
+
+
+## The modifier letters held with a key, in their written order. None for a modifier key
+## itself: Shift pressed alone reports Shift held.
+static func _held_modifiers(key: InputEventKey, code: Key) -> String:
+	if is_modifier(code):
+		return ""
+	var ctrl := key.ctrl_pressed
+	var meta := key.meta_pressed
+	if key.command_or_control_autoremap:
+		meta = meta or OS.has_feature("macos")
+		ctrl = ctrl or not OS.has_feature("macos")
+	var held := ""
+	held += "a" if key.alt_pressed else ""
+	held += "c" if ctrl else ""
+	held += "m" if meta else ""
+	held += "s" if key.shift_pressed else ""
+	return held
+
+
+## True if `held` is modifier letters, each at most once, in their written order.
+static func _valid_modifiers(held: String) -> bool:
+	var last := -1
+	for letter in held:
+		var index := _MODIFIERS.find(letter)
+		if index <= last:
+			return false
+		last = index
+	return true
+
+
+## True if the project redeclares an engine action in its own settings, instead of keeping
+## the engine's.
+static func _redeclared(action: StringName) -> bool:
+	var key := "input/" + String(action)
+	if not ProjectSettings.property_can_revert(key):
+		return true
+	return str(ProjectSettings.get_setting(key)) != str(ProjectSettings.property_get_revert(key))
 
 
 func _encode_all(action: StringName) -> PackedStringArray:

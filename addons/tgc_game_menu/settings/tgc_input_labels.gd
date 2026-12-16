@@ -55,8 +55,13 @@ const MOUSE_BUTTONS := {
 ## shown nor saved, rather than appearing as "Joypad Axis 7".
 static func of(event: InputEvent) -> String:
 	var key := event as InputEventKey
-	if key != null and key.physical_keycode != KEY_NONE:
-		return key_label(key.physical_keycode)
+	if key != null:
+		var name := ""
+		if key.physical_keycode != KEY_NONE:
+			name = key_label(key.physical_keycode)
+		elif key.keycode != KEY_NONE:
+			name = _label_name(key.keycode)
+		return "" if name.is_empty() else combination(key, name)
 	var click := event as InputEventMouseButton
 	if click != null:
 		return _tr(MOUSE_BUTTONS.get(click.button_index, ""))
@@ -67,6 +72,26 @@ static func of(event: InputEvent) -> String:
 	if motion != null and PAD_AXES.has(motion.axis):
 		return _tr((PAD_AXES[motion.axis] as Array)[1 if motion.axis_value > 0.0 else 0])
 	return ""
+
+
+## A key's name preceded by the modifiers held with it, in the order a Mac writes them:
+## "Ctrl+Option+Shift+Cmd+F", "Alt+Enter". A modifier key alone is only its own name.
+static func combination(key: InputEventKey, name: String) -> String:
+	var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	if TgcControlBindings.is_modifier(code):
+		return name
+	var held := TgcControlBindings.encode(key).get_slice(":", 2)
+	var parts: PackedStringArray = []
+	if held.contains("c"):
+		parts.append(key_label(KEY_CTRL))
+	if held.contains("a"):
+		parts.append(key_label(KEY_ALT))
+	if held.contains("s"):
+		parts.append(key_label(KEY_SHIFT))
+	if held.contains("m"):
+		parts.append(key_label(KEY_META))
+	parts.append(name)
+	return "+".join(parts)
 
 
 ## The label of a key **as it is engraved** on the player's keyboard: actions are bound to
@@ -92,6 +117,15 @@ static func key_label(physical: Key) -> String:
 		var engraved := DisplayServer.keyboard_get_label_from_physical(physical)
 		if engraved != KEY_NONE:
 			label = engraved
+	return _label_name(label)
+
+
+## The name of a key given by its label (what is engraved on it), not by its place.
+static func _label_name(label: Key) -> String:
+	if NAMED_KEYS.has(label):
+		return _tr(NAMED_KEYS[label])
+	if label == KEY_ALT or label == KEY_META:
+		return key_label(label)
 	if label > KEY_SPACE and label < KEY_SPECIAL:
 		return String.chr(label)
 	return OS.get_keycode_string(label)

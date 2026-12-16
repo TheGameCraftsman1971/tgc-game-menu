@@ -17,6 +17,10 @@ extends TgcMenuPage
 ## that opens the wait does not count: a button fires on release, and the wait only keeps
 ## presses.
 ##
+## A key may be pressed **with modifiers** (Alt+Enter, Ctrl+Shift+S): the combination is what
+## is bound. A modifier pressed first is therefore not taken at once: it may be the start of a
+## combination. It is bound alone when it is released without another key in between.
+##
 ## Esc gives up, Delete (or Backspace) clears the slot, and the wait ends by itself after
 ## [member TgcMenuConfig.capture_timeout] seconds: a player holding only a gamepad must be
 ## able to get out of it.
@@ -44,6 +48,8 @@ var _awaited := &""
 var _awaited_family := TgcControlBindings.Family.KEYBOARD
 var _awaited_slot := 0
 var _capture_serial := 0
+## A modifier pressed during the wait, bound alone if it is released before another key.
+var _pending_modifier: InputEventKey
 
 @onready var _grid: GridContainer = %Grid
 @onready var _hint: Label = %Hint
@@ -114,6 +120,7 @@ func begin_capture(action: StringName, family: TgcControlBindings.Family, slot: 
 	_awaited = action
 	_awaited_family = family
 	_awaited_slot = slot
+	_pending_modifier = null
 	_capture_serial += 1
 	var serial := _capture_serial
 	_hint.text = tr("TGC_CONTROLS_HINT_WAITING")
@@ -127,6 +134,7 @@ func begin_capture(action: StringName, family: TgcControlBindings.Family, slot: 
 ## Gives up the wait, and shows `message` (translated), or the ordinary hint.
 func cancel_capture(message := "") -> void:
 	_awaited = &""
+	_pending_modifier = null
 	_capture_serial += 1
 	_hint.text = message if message != "" else tr("TGC_CONTROLS_HINT_IDLE")
 	refresh()
@@ -169,16 +177,28 @@ func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null:
 		get_viewport().set_input_as_handled()
-		if not key.pressed or key.echo:
+		var code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+		if not key.pressed:
+			if _pending_modifier != null and code == _pending_modifier.physical_keycode:
+				var alone := _pending_modifier
+				_pending_modifier = null
+				assign(_awaited, _awaited_family, _awaited_slot, alone)
 			return
-		match key.physical_keycode:
+		if key.echo:
+			return
+		match code:
 			KEY_ESCAPE:
 				cancel_capture()
 			KEY_DELETE, KEY_BACKSPACE:
 				_clear_awaited()
 			_:
-				if _awaited_family == TgcControlBindings.Family.KEYBOARD:
-					assign(_awaited, _awaited_family, _awaited_slot, key)
+				if _awaited_family != TgcControlBindings.Family.KEYBOARD:
+					return
+				if TgcControlBindings.is_modifier(code):
+					_pending_modifier = TgcControlBindings.decode("t:%d" % code) as InputEventKey
+					return
+				_pending_modifier = null
+				assign(_awaited, _awaited_family, _awaited_slot, key)
 		return
 	var click := event as InputEventMouseButton
 	if click != null:

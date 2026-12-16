@@ -24,7 +24,8 @@ joueurs, réglés depuis une seule ressource.
 - **Commandes** : une colonne clavier-souris et une colonne manette, deux emplacements
   chacune par défaut, remaniées à l'écran. Remanier le clavier ne touche jamais à la manette.
   Une touche donnée à une action est reprise à celle qui l'avait. La pause garde toujours une
-  touche au clavier. Les touches sont nommées comme elles sont **gravées** sur le clavier du
+  touche au clavier. Une touche peut se donner avec des modificateurs (Alt+Entrée,
+  Ctrl+Maj+S). Les touches sont nommées comme elles sont **gravées** sur le clavier du
   joueur (Z sur un AZERTY pour la position du W), les boutons de manette pour les deux
   familles de manettes (« A / Croix »).
 - **Une confirmation avant de perdre une partie.** Pendant une partie, *Nouvelle partie*,
@@ -44,7 +45,10 @@ joueurs, réglés depuis une seule ressource.
 - **Des réglages enregistrés à chaque changement et relus sans faire confiance au
   fichier** : types erronés, valeurs hors liste, commandes illisibles, tout retombe sur les
   valeurs par défaut au lieu de planter. Les commandes sont stockées en texte lisible
-  (`t:87`, `b:0`, `a:1:+`), jamais en objets sérialisés.
+  (`t:87`, `t:4194309:a` pour Alt+Entrée, `b:0`, `a:1:+`), jamais en objets sérialisés.
+- **Le raccourci plein écran de Godot, tenu à jour** : Alt+Entrée (et Ctrl+Cmd+F sur macOS)
+  passe par la session ; la page *Affichage* montre le bon mode, le mode est enregistré, et le
+  raccourci se remanie dans *Commandes* comme les actions du jeu.
 - **La navigation à la manette d'emblée** : `ui_accept` et `ui_cancel` reçoivent A et B
   quand elles n'ont aucun bouton de manette, ce qui est le cas des réglages par défaut de
   Godot.
@@ -52,7 +56,7 @@ joueurs, réglés depuis une seule ressource.
 
 Aucune dépendance, aucune ressource externe : un thème, une icône, un catalogue CSV.
 
-Nécessite **Godot 4.7** (développé et testé sur 4.7.2).
+Nécessite **Godot 4.8** (développé et testé sur 4.8-stable).
 
 ## Installer
 
@@ -120,6 +124,7 @@ fonctionne.
 | | `show_gamepad_column` | À désactiver pour un jeu qui ne se joue pas à la manette. |
 | | `capture_timeout` | Le nombre de secondes pendant lesquelles la page Commandes attend une commande. |
 | | `gamepad_ui_buttons` | Donne à `ui_accept` / `ui_cancel` les boutons A / B quand elles n'en ont pas. |
+| | `fullscreen_shortcut` | Le raccourci plein écran de Godot passe par la session (page à jour, mode enregistré, remaniable, après vos actions). Désactivé : le moteur le garde pour lui. |
 | Saves | `enable_saves` | *Sauvegarder*, *Charger*, la sauvegarde rapide et le chargement rapide. Désactivé par défaut. |
 | | `save_slots` | Les emplacements de la page *Sauvegarder* (0 : sauvegardes rapides seulement). |
 | | `quick_save_slots` | Les emplacements que la sauvegarde rapide écrit à tour de rôle : d'abord le vide, puis le plus ancien (0 : pas de sauvegarde rapide). |
