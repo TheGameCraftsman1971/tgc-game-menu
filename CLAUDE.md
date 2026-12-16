@@ -190,7 +190,7 @@ Then (2026-11-27, branch `project-icon`) a new store icon, the same picture as t
 `addons/`, so neither the `v1.3.0` zip nor the installed copies change. Still to do: the store
 submission (`STORE.md`).
 
-**1.4.0, on the branch `godot-4.8` (2026-12-16), not released**: Godot 4.8 (decided by the
+**1.4.0, branch `godot-4.8` merged into main (2026-12-16), not released**: Godot 4.8 (decided by the
 author that day: the add-ons require 4.8, the fullscreen shortcut is kept and the menu follows
 it). The session takes Godot 4.8's fullscreen shortcut over from the engine
 (`fullscreen_shortcut`), the *Display* setting follows and saves it, and the shortcut is
