@@ -113,6 +113,10 @@ func _ready() -> void:
 		config = load(DEFAULT_CONFIG) as TgcMenuConfig
 	TgcI18n.ensure_loaded()
 	_ensure_actions()
+	if config.fullscreen_shortcut_handled():
+		# The session takes the shortcut over from the engine: done by the engine, the change
+		# would escape the Display page and the settings file.
+		get_window().fullscreen_shortcut_enabled = false
 	general = TgcGeneralSettings.new(config)
 	general.load_from_disk()
 	display = TgcDisplaySettings.new(config)
@@ -173,6 +177,17 @@ func _build_menu() -> void:
 	add_child(_toast)
 	if config.theme != null:
 		_toast.set_theme(config.theme)
+
+
+## The fullscreen shortcut is read **before** the interface: a menu button that has the focus
+## would otherwise take its Enter for itself. The Controls page, which waits for an input, is
+## a child: it reads first, and keeps the keys it is given.
+func _input(event: InputEvent) -> void:
+	if Engine.is_editor_hint() or _preview or not config.fullscreen_shortcut_handled():
+		return
+	if event.is_action_pressed(TgcControlBindings.FULLSCREEN_ACTION, false, true):
+		display.toggle_fullscreen()
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0 — unreleased
+
+- **Requires Godot 4.8.** The project and the documentation move to 4.8-stable.
+- **Godot 4.8's fullscreen shortcut is kept in step** (`fullscreen_shortcut`, on by default):
+  Alt+Enter, and Ctrl+Cmd+F on macOS, used to change the window behind the menu's back — the
+  *Display* page then showed a wrong mode, and the mode was not saved. The session now takes
+  the shortcut over from the engine (`Window.fullscreen_shortcut_enabled`), switches the
+  *Display* setting (fullscreen, then back to the mode it came from), which applies and saves
+  as any change. The shortcut is remappable on the *Controls* page, after the game's actions
+  (*Fullscreen*, in the four languages). A project that turns the shortcut off keeps it off.
+- **Key combinations**: a key can be bound with the modifiers held with it (Alt+Enter,
+  Ctrl+Shift+S), and is named so ("Option+Enter" on a Mac). In the file, `t:4194309:a`; the
+  letters `a` Alt, `c` Ctrl, `m` Meta, `s` Shift. Files written by 1.3 read back unchanged.
+  On the *Controls* page, a modifier pressed first waits: released alone, it is bound alone.
+  One limit, Godot's: an action bound to `W` alone also fires when Shift is held, so a game
+  that binds both `W` and `Shift+W` gets both actions on `Shift+W`.
+- The session **takes the shortcut over; it does not watch the window**: a mode changed by the
+  system (the title bar's buttons, a double click) is still unseen by the *Display* page, as in
+  1.3.
+- **Keys declared by their label** (as the engine declares its own actions) are read as the
+  key at that place on a US keyboard, instead of being dropped.
+
 ## 1.3.0 — 2026-11-25
 
 - **Printable keys named by their character**: the Controls page and a game's help said

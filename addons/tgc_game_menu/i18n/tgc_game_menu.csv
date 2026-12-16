@@ -78,6 +78,7 @@ TGC_QUICK_SAVED,Quick save done.,Sauvegarde rapide effectuée.,Schnell gespeiche
 TGC_QUICK_LOADED,Quick save loaded.,Sauvegarde rapide chargée.,Schnellspeicherung geladen.,Guardado rápido cargado.
 TGC_ACTION_QUICK_SAVE,Quick save,Sauvegarde rapide,Schnellspeichern,Guardado rápido
 TGC_ACTION_QUICK_LOAD,Quick load,Chargement rapide,Schnellladen,Carga rápida
+TGC_ACTION_FULLSCREEN,Fullscreen,Plein écran,Vollbild,Pantalla completa
 TGC_INPUT_PAD_A,A / Cross,A / Croix,A / Kreuz,A / Cruz
 TGC_INPUT_PAD_B,B / Circle,B / Rond,B / Kreis,B / Círculo
 TGC_INPUT_PAD_X,X / Square,X / Carré,X / Quadrat,X / Cuadrado

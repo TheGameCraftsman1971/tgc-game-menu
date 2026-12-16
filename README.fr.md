@@ -61,7 +61,7 @@ la ligne d'aide qui lit l'Input Map — se trouve dans
 
 ## Ce dépôt
 
-C'est un projet Godot 4.7 qui développe et vérifie l'add-on. Seul
+C'est un projet Godot 4.8 qui développe et vérifie l'add-on. Seul
 `addons/tgc_game_menu/` est le produit ; le reste ne fait pas partie du téléchargement.
 
 | | |
