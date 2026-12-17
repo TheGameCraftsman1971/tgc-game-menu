@@ -27,6 +27,13 @@ extends TgcMenuPage
 ##
 ## The page does not save: the bindings notify, and the session saves.
 ##
+## ## A narrow screen
+##
+## The table is as wide as its columns need ([method full_width]). On a screen narrower than
+## that (a portrait game), it takes the width there is and **scrolls sideways**, header and
+## rows together, and follows the focus: a gamepad never leaves the view
+## ([method fit_width]).
+##
 ## ## The language
 ##
 ## The actions' captions are keys ([member TgcMenuConfig.remappable_actions]), which the
@@ -77,13 +84,34 @@ func _ready() -> void:
 	(%PadHeader as Control).custom_minimum_size.x = column_width
 	(%PadHeader as Control).visible = _families.has(TgcControlBindings.Family.PAD)
 	_grid.columns = 1 + bindings.slots * _families.size()
-	(%Scroll as Control).custom_minimum_size.x = _CAPTION_WIDTH + _families.size() * (column_width + _GAP)
+	(%Scroll as Control).custom_minimum_size.x = full_width()
+	resized.connect(func() -> void: fit_width(size.x))
+	fit_width(size.x)
 	(%Restore as Button).pressed.connect(_restore)
 	(%Back as Button).pressed.connect(func() -> void:
 		cancel_capture()
 		closed.emit())
 	_fill()
 	_hint.text = tr("TGC_CONTROLS_HINT_IDLE")
+
+
+## The width the table needs to show every column whole: the actions' column, then each
+## family's slots.
+func full_width() -> float:
+	var column_width := bindings.slots * _SLOT_WIDTH + (bindings.slots - 1) * _GAP
+	return _CAPTION_WIDTH + _families.size() * (column_width + _GAP)
+
+
+## Gives the table the width a page `page_width` wide leaves it, its panel's margins
+## taken off: its full width if there is room, else what there is, and it scrolls.
+## Returns the width given.
+func fit_width(page_width: float) -> float:
+	var panel := %Panel as PanelContainer
+	var frame := panel.get_theme_stylebox(&"panel").get_minimum_size().x if panel.has_theme_stylebox(&"panel") else 0.0
+	var room := maxf(page_width - frame - 2.0 * _GAP, _CAPTION_WIDTH)
+	var width := minf(full_width(), room) if page_width > 0.0 else full_width()
+	(%Table as Control).custom_minimum_size.x = width
+	return width
 
 
 func _notification(what: int) -> void:

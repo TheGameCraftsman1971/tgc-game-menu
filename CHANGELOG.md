@@ -21,6 +21,14 @@
   1.3.
 - **Keys declared by their label** (as the engine declares its own actions) are read as the
   key at that place on a US keyboard, instead of being dropped.
+- **Portrait games** (a declared viewport taller than wide, a phone game played on a
+  computer): the *Display* page offers window sizes of the game's own shape, as tall as the
+  screen allows, instead of the screen's landscape shape, which left the game a strip in the
+  middle. A portrait window may be narrower than 640 pixels. Landscape games are offered
+  exactly what they were.
+- **The *Controls* page fits a narrow screen**: when its table is wider than the screen, it
+  takes the width there is and scrolls sideways, header and rows together, following the
+  focus. It used to run off both edges.
 
 ## 1.3.0 — 2026-11-25
 
