@@ -204,7 +204,9 @@ changes with the 1.4.0 release.
 Then (2026-12-17, branch `portrait-games`, asked for Nova Cascade, a portrait match-3): window
 sizes of a portrait game's own shape, and a *Controls* page that scrolls sideways on a narrow
 screen (bench: 296 checks, editor bench: 13), installed into Nova Cascade (its portrait captures
-checked by eye).
+checked by eye). Merged into `main` on 2026-12-17 (bench on `main`: 296 checks), installed into
+the template (its own bench: 52 checks; its landscape Controls page checked by eye). Still
+1.4.0, not released.
 
 Before it, version **1.2.0** (editor preview) after **1.1.0** (saves) and **1.0.0**, the first: all
 merged into `main`, tagged `v1.2.0` with a GitHub release, checked (bench: 220 checks, editor
