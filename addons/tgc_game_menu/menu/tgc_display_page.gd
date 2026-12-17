@@ -141,7 +141,7 @@ func _fill_fps() -> void:
 ## mode, and is disabled otherwise rather than hidden: one sees that it exists.
 func _show_sizes() -> void:
 	var metrics := TgcDisplaySettings.screen_metrics()
-	_sizes = TgcDisplaySettings.window_sizes(metrics[0], metrics[1])
+	_sizes = TgcDisplaySettings.window_sizes(metrics[0], metrics[1], TgcDisplaySettings.declared_size())
 	_window_size.clear()
 	for size in _sizes:
 		_window_size.add_item("%d × %d" % [size.x, size.y])

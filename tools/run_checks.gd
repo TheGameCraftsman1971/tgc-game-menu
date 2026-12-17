@@ -351,6 +351,31 @@ func _check_display_sizes() -> void:
 	_expect(TgcDisplaySettings.nearest_size(sizes, Vector2i(1700, 0)).x == 1680, "1700 wide comes back to 1680")
 	_expect(not TgcDisplaySettings.window_sizes(Vector2i(0, 0), Vector2i(0, 0)).is_empty(),
 			"with no known screen (headless), a fallback screen")
+	_expect(TgcDisplaySettings.window_sizes(Vector2i(2560, 1600), Vector2i(2560, 1575), Vector2i(1920, 1080)) == sizes,
+			"a landscape game is offered the screen's shape, as before")
+	var tall := TgcDisplaySettings.window_sizes(Vector2i(2560, 1600), Vector2i(2560, 1575), Vector2i(1080, 1920))
+	var portrait := true
+	for size in tall:
+		portrait = portrait and absf(float(size.x) / size.y - 0.5625) < 0.01 and size.y <= 1575 * 0.92
+	_expect(portrait and tall.size() == 10, "a portrait game (9:16) is offered ten sizes of its own shape", str(tall))
+	_expect(not tall.is_empty() and tall[0] == Vector2i(360, 640) and tall[-1] == Vector2i(810, 1440),
+			"from 360 × 640 to 810 × 1440, as tall as the screen allows", str(tall))
+	_expect(TgcDisplaySettings.window_sizes(Vector2i(800, 600), Vector2i(800, 560), Vector2i(1080, 1920)) == [Vector2i(360, 640)],
+			"on a screen too small for any, still one size")
+	var width_setting := "display/window/size/viewport_width"
+	var height_setting := "display/window/size/viewport_height"
+	var declared := [ProjectSettings.get_setting(width_setting), ProjectSettings.get_setting(height_setting)]
+	var landscape_window := TgcDisplaySettings.new(_bench_config())
+	landscape_window.window_size = Vector2i(540, 960)
+	ProjectSettings.set_setting(width_setting, 1080)
+	ProjectSettings.set_setting(height_setting, 1920)
+	var portrait_window := TgcDisplaySettings.new(_bench_config())
+	portrait_window.window_size = Vector2i(540, 960)
+	ProjectSettings.set_setting(width_setting, declared[0])
+	ProjectSettings.set_setting(height_setting, declared[1])
+	_expect(portrait_window.window_size == Vector2i(540, 960) and landscape_window.window_size == Vector2i(640, 960),
+			"a portrait window may be narrower than a landscape one is allowed to be",
+			"%s, %s" % [portrait_window.window_size, landscape_window.window_size])
 	var config := _bench_config()
 	var fps: Array[int] = [30, 60]
 	config.fps_limits = fps
@@ -586,6 +611,12 @@ func _check_demo() -> void:
 
 	menu.show_page(&"controls")
 	var controls := menu.page(&"controls") as TgcControlsPage
+	_expect(is_equal_approx(controls.full_width(), 1120.0), "the Controls table needs 1120 px for two families of two slots",
+			str(controls.full_width()))
+	_expect(is_equal_approx(controls.fit_width(1920.0), 1120.0), "on a wide screen it has them")
+	var narrow := controls.fit_width(720.0)
+	_expect(narrow < 720.0 and narrow >= 312.0, "on a narrow one it takes the room there is, and scrolls", str(narrow))
+	controls.fit_width(controls.size.x)
 	_expect(controls.slot_text(&"move_forward", TgcControlBindings.Family.KEYBOARD, 1) == "↑",
 			"the Controls page reads the InputMap", controls.slot_text(&"move_forward", TgcControlBindings.Family.KEYBOARD, 1))
 	var remapped := [0]

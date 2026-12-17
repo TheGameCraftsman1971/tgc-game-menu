@@ -14,7 +14,7 @@ from a single resource.
   own language, with *System language* (which reads the browser's interface language on
   the web, not just its first preferred one).
 - **Display**: window mode (windowed, maximized, fullscreen), window size (only sizes with
-  the screen's aspect ratio that fit on it), vsync, frame rate limit, 3D render scale, MSAA,
+  the screen's aspect ratio that fit on it; a portrait game's own shape instead, as tall as the screen allows), vsync, frame rate limit, 3D render scale, MSAA,
   interface size. Each row can be hidden. The defaults are what your project settings say.
 - **Sound**: one slider per audio bus you name, heard on a perceptual curve (half the
   slider is a quarter of the gain, about −12 dB), muting the bus at zero.

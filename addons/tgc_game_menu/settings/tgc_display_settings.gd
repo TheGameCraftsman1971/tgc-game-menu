@@ -20,9 +20,12 @@ extends Resource
 ##
 ## Windowed, maximized, fullscreen. In windowed mode, the sizes offered have **the same
 ## aspect ratio as the screen** the window is on, and fit in it, title bar included
-## ([method window_sizes]). A size saved on another screen is brought back to the nearest
-## size of the current one. Everything is counted in pixels: Godot's unit for the screen as
-## for the window, Retina included.
+## ([method window_sizes]). A **portrait game** (a project whose declared viewport is taller
+## than wide, a phone game played on a computer) is offered sizes of **its own** shape
+## instead, as tall as the screen allows: a landscape window would leave it a strip in the
+## middle. A size saved on another screen is brought back to the nearest size of the current
+## one. Everything is counted in pixels: Godot's unit for the screen as for the window,
+## Retina included.
 
 const _SECTION := "display"
 
@@ -46,6 +49,12 @@ const WINDOW_WIDTHS: Array[int] = [
 	960, 1024, 1152, 1280, 1366, 1440, 1600, 1680, 1920, 2048, 2304, 2560, 2880, 3200,
 	3456, 3840, 4096, 5120,
 ]
+## The heights a portrait game's window sizes are built from; the width follows the game.
+const PORTRAIT_HEIGHTS: Array[int] = [
+	640, 720, 800, 900, 960, 1024, 1080, 1200, 1280, 1440, 1600, 1800, 1920, 2160, 2400,
+	2560, 2880, 3200, 3840, 4320,
+]
+## The smallest and largest window, landscape; a portrait game's are the same, turned.
 const MIN_WINDOW_SIZE := Vector2i(640, 360)
 const MAX_WINDOW_SIZE := Vector2i(7680, 4320)
 ## The share of a screen's usable height a window may take: its title bar must fit.
@@ -62,7 +71,8 @@ var window_mode := declared_mode():
 ## The window's size in windowed mode, in pixels.
 var window_size := declared_size():
 	set(value):
-		value = value.clamp(MIN_WINDOW_SIZE, MAX_WINDOW_SIZE)
+		var portrait := is_portrait(declared_size())
+		value = value.clamp(_turned(MIN_WINDOW_SIZE, portrait), _turned(MAX_WINDOW_SIZE, portrait))
 		if value != window_size:
 			window_size = value
 			_notify()
@@ -158,12 +168,16 @@ func toggle_fullscreen() -> void:
 
 ## The sizes offered for a screen: the screen's aspect ratio, and no larger than its usable
 ## area (minus the title bar). Sorted from smallest to largest; never empty, since a tiny
-## screen still keeps its own shape.
-static func window_sizes(screen: Vector2i, usable: Vector2i) -> Array[Vector2i]:
+## screen still keeps its own shape. A portrait `game` (its declared viewport, see
+## [method declared_size]) is offered sizes of its own shape instead; a landscape one, or
+## none, the screen's.
+static func window_sizes(screen: Vector2i, usable: Vector2i, game := Vector2i.ZERO) -> Array[Vector2i]:
 	var shape := screen if screen.x > 0 and screen.y > 0 else FALLBACK_SCREEN
 	var room := usable if usable.x > 0 and usable.y > 0 else shape
-	var aspect := float(shape.x) / float(shape.y)
 	var max_height := floori(room.y * USABLE_HEIGHT_SHARE)
+	if is_portrait(game):
+		return _portrait_sizes(game, room.x, max_height)
+	var aspect := float(shape.x) / float(shape.y)
 	var sizes: Array[Vector2i] = []
 	for width in WINDOW_WIDTHS:
 		# An even height: half a pixel cannot be centred.
@@ -174,6 +188,31 @@ static func window_sizes(screen: Vector2i, usable: Vector2i) -> Array[Vector2i]:
 		var height := maxi(max_height - max_height % 2, MIN_WINDOW_SIZE.y)
 		sizes.append(Vector2i(roundi(height * aspect), height))
 	return sizes
+
+
+## True for a size taller than wide: a portrait game.
+static func is_portrait(size: Vector2i) -> bool:
+	return size.x > 0 and size.y > size.x
+
+
+## The sizes of a portrait game's window: its shape, at most `max_width` wide and
+## `max_height` tall. Never empty.
+static func _portrait_sizes(game: Vector2i, max_width: int, max_height: int) -> Array[Vector2i]:
+	var aspect := float(game.x) / float(game.y)
+	var sizes: Array[Vector2i] = []
+	for height in PORTRAIT_HEIGHTS:
+		# An even width: half a pixel cannot be centred.
+		var width := roundi(height * aspect / 2.0) * 2
+		if height <= max_height and width <= max_width and width >= MIN_WINDOW_SIZE.y:
+			sizes.append(Vector2i(width, height))
+	if sizes.is_empty():
+		var height := maxi(max_height - max_height % 2, MIN_WINDOW_SIZE.x)
+		sizes.append(Vector2i(roundi(height * aspect), height))
+	return sizes
+
+
+static func _turned(size: Vector2i, portrait: bool) -> Vector2i:
+	return Vector2i(size.y, size.x) if portrait else size
 
 
 ## The size offered that is nearest to the one wanted, by width.
@@ -247,7 +286,7 @@ static func declared_msaa() -> int:
 ## therefore placed again once the animation is over.
 func _size_window(window: Window, leaving_another_mode: bool) -> void:
 	var metrics := screen_metrics()
-	var size := nearest_size(window_sizes(metrics[0], metrics[1]), window_size)
+	var size := nearest_size(window_sizes(metrics[0], metrics[1], declared_size()), window_size)
 	_place(size)
 	if leaving_another_mode and window.is_inside_tree():
 		var again := func() -> void:
